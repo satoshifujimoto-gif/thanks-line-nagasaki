@@ -74,6 +74,9 @@
   header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; }
   h1 { font-size: 22px; margin: 0; letter-spacing: 0.02em; text-wrap: balance; }
   header p { margin: 0; color: var(--muted); font-size: 14px; }
+  .title-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+  .sheet-link { font-size: 15px; font-weight: 700; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
+  .sheet-link:hover { opacity: .8; }
 
   .layout { display: grid; gap: 20px; }
   @media (min-width: 880px) {
@@ -255,7 +258,10 @@
 <body>
 <div class="wrap">
   <header>
-    <h1>お礼LINEメーカー（長崎）</h1>
+    <div class="title-row">
+      <h1>お礼LINEメーカー（長崎）</h1>
+      <a class="sheet-link" href="https://docs.google.com/spreadsheets/d/1XqpRUCii2MV9ab1eatIPI2j_bR6VkFNdwno6TDkQ7T0/edit?gid=1708580868#gid=1708580868" target="_blank" rel="noopener noreferrer">【スプシチェックはコチラ】</a>
+    </div>
     <p>選ぶ → 一言入れる → コピーしてLINEに貼り付け</p>
   </header>
 
