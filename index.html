@@ -122,15 +122,15 @@
   .seg button[aria-pressed="true"] span { color: var(--on-accent); opacity: .85; }
 
   .seg.seg-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* 区切り線はボタン間の隙間から背景色を見せて描く（スマホで2段に折り返しても線がそろう） */
   .mode {
-    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
-    border: 1.5px solid var(--line); border-radius: 10px; overflow: hidden;
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.5px;
+    background: var(--line); border: 1.5px solid var(--line); border-radius: 10px; overflow: hidden;
   }
   .mode button {
     font: inherit; font-weight: 700; min-height: 46px; cursor: pointer;
     border: none; background: var(--surface); color: var(--muted);
   }
-  .mode button + button { border-left: 1.5px solid var(--line); }
   .mode button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
   .check { display: flex; align-items: center; gap: 8px; font-size: 15px; color: var(--ink); cursor: pointer; }
   .check input { width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
@@ -250,7 +250,8 @@
   @media (max-width: 420px) {
     .fields { grid-template-columns: 1fr; }
     .seg button b { font-size: 15px; }
-    .mode button { font-size: 13px; padding: 0 2px; white-space: nowrap; letter-spacing: -0.02em; }
+    .mode { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .mode button { font-size: 14px; padding: 0 2px; white-space: nowrap; min-height: 42px; }
   }
 </style>
 
@@ -278,6 +279,7 @@
         <button type="button" id="m-thanks" data-value="thanks" aria-pressed="true">お礼を送る</button>
         <button type="button" id="m-reply" data-value="reply" aria-pressed="false">返信が来たとき</button>
         <button type="button" id="m-ticket" data-value="ticket" aria-pressed="false">リピチケ訴求</button>
+        <button type="button" id="m-revisit" data-value="revisit" aria-pressed="false">再来店訴求</button>
       </div>
 
       <div class="step reply-only" hidden>
@@ -328,7 +330,7 @@
       </div>
 
       <div class="step">
-        <div class="step-head"><span class="step-no" id="name-step-no">3</span>名前 <small>空欄なら入りません</small></div>
+        <div class="step-head"><span class="step-no" id="name-step-no">3</span>名前 <small id="name-hint">空欄なら入りません</small></div>
         <div class="fields">
           <label for="customer">お客様のお名前
             <input type="text" id="customer" placeholder="例：山田" autocomplete="off">
@@ -363,10 +365,10 @@
       </div>
 
       <div class="step thanks-ticket">
-        <div class="step-head"><span class="step-no" id="hitokoto-step-no">4</span>その方だけの一言 <small>接客中の話題を1文だけ</small></div>
+        <div class="step-head"><span class="step-no" id="hitokoto-step-no">4</span><span id="hitokoto-title">その方だけの一言</span> <small id="hitokoto-sub">接客中の話題を1文だけ</small></div>
         <textarea id="hitokoto" placeholder="例：お話されていた北海道旅行、楽しんできてくださいね！"></textarea>
         <div class="chips" id="chips"></div>
-        <p class="hint">候補をタップすると入力欄に入ります。「〇〇」の部分だけ書き換えてください。</p>
+        <p class="hint" id="hitokoto-hint">候補をタップすると入力欄に入ります。「〇〇」の部分だけ書き換えてください。</p>
       </div>
     </section>
 
@@ -386,6 +388,10 @@
         <div class="meta">
           <span>文面は自由に書き換えられます</span>
           <span id="count">0文字</span>
+        </div>
+
+        <div class="notice" id="required-warn" hidden>
+          <span>再来店訴求では、お客様のお名前と担当者名が必須です。「名前」の欄に入れてください。</span>
         </div>
 
         <div class="notice" id="store-warn" hidden>
@@ -478,6 +484,29 @@
     work: "私の出勤日は{days}です。\nお待ちしております！",
     closing: "他にも気になるお品物がございましたら、「これって売れるのかな？」くらいでも大丈夫ですので、お気軽にお持ちください！\nまたお会いできるのを楽しみにしております！"
   };
+  // 再来店訴求（しばらく来店がない方向け）：{store} は本日の店舗、{staff} は担当者名
+  // 文面：お客様名 → opening → フリーパート → 出勤日（選んだときだけ）→ 署名
+  var REVISIT = {
+    opening: "ご無沙汰しております。\n買取専門店諭吉　{store}の{staff}です。",
+    // フリーパートの定型文。タップすると入力欄の最後に追加される（複数選べる）
+    chips: [
+      "その後、お変わりなくお過ごしでしょうか。\n以前は大切なお品物をお任せいただき、ありがとうございました。",
+      "ご自宅に眠っているお品物はございませんか？\n「これって売れるのかな？」くらいでも大丈夫ですので、査定だけでもお気軽にお持ちください！",
+      "ブランド品・貴金属・時計・お酒・切手・古銭など、幅広くお買取りしております。\nお片付けのついでに、ぜひお気軽にお立ち寄りください。",
+      "相場は日々変わっておりますので、以前お悩みだったお品物も、改めて査定させていただければ嬉しいです。",
+      "またお会いできる日を、スタッフ一同楽しみにしております😊"
+    ]
+  };
+  var REVISIT_DAYS = 30; // 出勤日カレンダーで選べる日数（今日〜30日後）
+  function revisitSeasonalChip() {
+    var m = new Date().getMonth() + 1;
+    if (m === 12 || m === 1) return "年末年始のお片付けで出てきたお品物などがございましたら、ぜひお持ちください！";
+    if (m <= 2) return "寒い日が続きますが、お変わりなくお過ごしでしょうか。";
+    if (m <= 5) return "新生活や衣替えの時期ですね。使わなくなったお品物の整理に、ぜひご活用ください！";
+    if (m <= 8) return "暑い日が続きますが、お変わりなくお過ごしでしょうか。";
+    return "朝晩冷えてきましたが、お変わりなくお過ごしでしょうか。";
+  }
+
   var CHIPS_COMMON = [
     "〇〇のお話、とても楽しかったです！",
     "お話されていた〇〇、楽しんできてくださいね！",
@@ -566,7 +595,8 @@
   function calRange() {
     var now = new Date();
     var start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    var ex = ticketSkipped() ? new Date(start.getFullYear(), start.getMonth(), start.getDate() + TICKET_DAYS) : expiryDate();
+    var ex = state.mode === "revisit" ? new Date(start.getFullYear(), start.getMonth(), start.getDate() + REVISIT_DAYS)
+      : ticketSkipped() ? new Date(start.getFullYear(), start.getMonth(), start.getDate() + TICKET_DAYS) : expiryDate();
     if (!ex || ex < start) return null;
     return { start: start, end: ex };
   }
@@ -652,6 +682,17 @@
     var staffName = staff.value.trim();
     var parts = [];
     var name = customer.value.trim();
+    if (state.mode === "revisit") {
+      // 名前・担当者・店舗は必須。空欄のときは「〇〇」を残して警告で気づけるようにする
+      parts.push((name ? name.replace(/(様|さん)$/, "") : "〇〇") + "様");
+      parts.push(REVISIT.opening.replace("{store}", store.value.trim() || "〇〇店").replace("{staff}", staffName || "〇〇"));
+      var fp = hitokoto.value.trim();
+      if (fp) parts.push(fp);
+      var rw = workLine();
+      if (rw) parts.push(rw);
+      parts.push(signature());
+      return parts.join("\n\n");
+    }
     if (name) parts.push(name.replace(/(様|さん)$/, "") + "様");
     if (state.mode === "ticket") {
       parts.push(withStaffLine(TICKET.opening, staffName));
@@ -696,7 +737,11 @@
   }
   // 出勤日の項目を出すか
   function showWork() {
-    return state.mode === "ticket" || ticketEligible();
+    return state.mode === "ticket" || state.mode === "revisit" || ticketEligible();
+  }
+  // 再来店訴求で必須項目（お客様名・担当者名）が欠けているか
+  function revisitMissing() {
+    return state.mode === "revisit" && (!customer.value.trim() || !staff.value.trim());
   }
   function workLine() {
     var days = selectedWorkDays();
@@ -734,30 +779,43 @@
     document.querySelectorAll(".thanks-ticket").forEach(function (el) { el.hidden = isReply; });
     // 番号：リピチケ訴求は 2買取日 3出勤日 4一言、お礼は 4買取日 5出勤日 6一言
     // （チケットを渡していない：4出勤日 5一言、不成立：4一言）
-    var n = state.mode === "ticket" ? 2 : 4;
+    // 再来店訴求は 1名前 2出勤日 3フリーパート
+    var n = state.mode === "thanks" ? 4 : 2;
     $("buy-step-no").textContent = String(n);
     if (info) n++;
     $("work-step-no").textContent = String(n);
     if (work) n++;
     $("hitokoto-step-no").textContent = String(n);
-    $("name-step-no").textContent = { thanks: "3", reply: "2", ticket: "1" }[state.mode];
+    $("name-step-no").textContent = { thanks: "3", reply: "2", ticket: "1", revisit: "1" }[state.mode];
+    var rv = state.mode === "revisit";
+    $("name-hint").textContent = rv ? "お客様のお名前・担当者名とも必須" : "空欄なら入りません";
+    $("hitokoto-title").textContent = rv ? "フリーパート" : "その方だけの一言";
+    $("hitokoto-sub").textContent = rv ? "定型文をタップで追加（いくつでも）" : "接客中の話題を1文だけ";
+    $("hitokoto-hint").textContent = rv ? "定型文をタップすると入力欄の最後に追加されます。自由に書き足し・書き換えできます。"
+      : "候補をタップすると入力欄に入ります。「〇〇」の部分だけ書き換えてください。";
+    hitokoto.placeholder = rv ? "例：その後、お変わりなくお過ごしでしょうか。" : "例：お話されていた北海道旅行、楽しんできてくださいね！";
     // 「相談・質問」は必ず署名付きなので、チェック欄は「お礼・あいさつ」のときだけ出す
     $("reply-sig-row").hidden = state.reply !== "thanks";
   }
 
   function renderChips() {
     // リピチケ訴求はお品物をお任せいただいた前提なので「成立」の候補を出す
-    var list = CHIPS_BY_RESULT[state.mode === "ticket" ? "seiritsu" : state.result].concat(CHIPS_COMMON, [seasonalChip()]);
+    var rv = state.mode === "revisit";
+    var list = rv ? [revisitSeasonalChip()].concat(REVISIT.chips)
+      : CHIPS_BY_RESULT[state.mode === "ticket" ? "seiritsu" : state.result].concat(CHIPS_COMMON, [seasonalChip()]);
     var box = $("chips");
     box.innerHTML = "";
     list.forEach(function (text) {
       var b = document.createElement("button");
       b.type = "button"; b.className = "chip"; b.textContent = text;
       b.addEventListener("click", function () {
-        hitokoto.value = text;
+        // 再来店訴求のフリーパートは1行空けて追記、それ以外は置き換え
+        var cur = hitokoto.value.replace(/\s+$/, "");
+        var startAt = rv && cur ? cur.length + 2 : 0;
+        hitokoto.value = rv && cur ? cur + "\n\n" + text : text;
         hitokoto.focus();
         var i = text.indexOf("〇〇");
-        if (i >= 0) hitokoto.setSelectionRange(i, i + 2);
+        if (i >= 0) hitokoto.setSelectionRange(startAt + i, startAt + i + 2);
         update();
       });
       box.appendChild(b);
@@ -768,6 +826,7 @@
     $("count").textContent = msg.value.length + "文字";
     $("placeholder-warn").hidden = msg.value.indexOf("〇〇") < 0;
     $("store-warn").hidden = !!store.value;
+    $("required-warn").hidden = !revisitMissing();
     var ex = expiryDate(), badDate = showTicketInfo() && !ex;
     $("date-warn").hidden = !badDate;
     $("expiry").textContent = ex ? "有効期限：" + fmtDate(ex) + "まで" : "有効期限：計算できません（日付を確認）";
@@ -802,6 +861,7 @@
         state[key] = btn.dataset.value;
         buttons.forEach(function (b) { b.setAttribute("aria-pressed", String(b === btn)); });
         if (key === "result" || key === "mode") renderChips();
+        if (key === "mode" || key === "result") renderCal(); // 出勤日の選べる範囲がモードで変わる
         if (key === "mode" || key === "reply" || key === "result") applyMode();
         update();
       });
@@ -855,6 +915,11 @@
     if (!store.value) {
       store.focus();
       toast("本日の店舗を選んでからコピーしてください");
+      return;
+    }
+    if (revisitMissing()) {
+      (customer.value.trim() ? staff : customer).focus();
+      toast("お客様のお名前と担当者名を入れてからコピーしてください");
       return;
     }
     if (showTicketInfo() && !expiryDate()) {
