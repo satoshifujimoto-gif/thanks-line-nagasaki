@@ -135,7 +135,7 @@
   .check { display: flex; align-items: center; gap: 8px; font-size: 15px; color: var(--ink); cursor: pointer; }
   .check input { width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
   .skip-box { background: var(--bg); border-radius: 10px; padding: 12px 14px; flex-wrap: wrap; }
-  .skip-box small { font-size: 12px; color: var(--muted); }
+  .skip-box small { font-size: 12px; color: var(--muted); word-break: break-all; }
   .guide {
     display: grid; gap: 10px; font-size: 13px; line-height: 1.6;
     background: var(--bg); border-radius: 10px; padding: 12px 14px;
@@ -370,6 +370,10 @@
         <div class="chips" id="chips"></div>
         <p class="hint" id="hitokoto-hint">候補をタップすると入力欄に入ります。「〇〇」の部分だけ書き換えてください。</p>
       </div>
+
+      <label class="check skip-box thanks-only" for="review-on">
+        <input type="checkbox" id="review-on"> クチコミ案内を入れる<small id="review-url"></small>
+      </label>
     </section>
 
     <section class="preview" aria-label="文面">
@@ -440,6 +444,24 @@
     "エレナ大村中央店",
     "宝町店"
   ];
+  // クチコミ案内（お礼を送るでチェックしたときだけ）。店舗が増えたらここにもURLを1行追加
+  // LINEは文字にリンクを貼れないので、URLをそのまま入れる（LINE側で自動的にタップできるリンクになる）
+  var REVIEW = "もしよろしければ当店のクチコミにご協力いただけますと幸いです。\n{url}";
+  var REVIEW_URLS = {
+    "イオンタウン早岐店": "https://g.page/r/CeLJsGwflMu1EBE/review",
+    "マックスバリュ佐々店": "https://g.page/r/CbLQYz4tUMlDEBE/review",
+    "松浦志佐店": "https://g.page/r/CWPpU-N0AmXzEBE/review",
+    "諫早駅西口店": "https://g.page/r/CVy9C3pkUSNqEBE/review",
+    "エレナ上小島店": "https://g.page/r/CVYfqvzpegezEBE/review",
+    "エレナ日見店": "https://g.page/r/CZVoqu2wslMnEBE/review",
+    "住吉店": "https://g.page/r/CblYcWMdNv2HEBE/review",
+    "浜町店": "https://g.page/r/CdNFaHv_kKKKEBE/review",
+    "エレナ長与店": "https://g.page/r/CU1Sd4eEH90kEBE/review",
+    "イオン島原店": "https://g.page/r/CZrAq7oRL2IhEBE/review",
+    "新大村駅前店": "https://g.page/r/CTUleGmNyFeUEBE/review",
+    "エレナ大村中央店": "https://g.page/r/CaqAIzRGnBQDEBE/review",
+    "宝町店": "https://g.page/r/CfIUdhwDT2oYEBE/review"
+  };
 
   // 書き出し：withStaff は担当者名を入れたとき、plain は空欄のとき。{staff} は担当者名に置き換わります
   var OPENING = {
@@ -718,8 +740,15 @@
     if (showTicketInfo()) parts.push(ticketBlock());
     else if (showWork() && workLine()) parts.push(workLine());
     parts.push(CLOSING[state.visit]);
+    if ($("review-on").checked) parts.push(REVIEW.replace("{url}", reviewUrl() || "（〇〇店舗のクチコミURL）"));
     parts.push(signature());
     return parts.join("\n\n");
+  }
+  // LINE内ブラウザではGoogleにログインしておらずクチコミを書けないことが多いので、
+  // LINE公式の openExternalBrowser=1 を付けて端末の既定ブラウザ（Android は多くが Chrome）で開かせる
+  function reviewUrl() {
+    var u = REVIEW_URLS[store.value];
+    return u ? u + (u.indexOf("?") < 0 ? "?" : "&") + "openExternalBrowser=1" : "";
   }
 
   // チケット案内（有効期限＋出勤日）。リピチケ訴求と、お礼を送る（成立・問い合わせ）で使う
@@ -827,6 +856,10 @@
     $("placeholder-warn").hidden = msg.value.indexOf("〇〇") < 0;
     $("store-warn").hidden = !!store.value;
     $("required-warn").hidden = !revisitMissing();
+    // クチコミURLは選択中の店舗のものを表示して、送る前に確認できるようにする
+    $("review-url").textContent = store.value
+      ? (reviewUrl() ? "（" + store.value + "：" + reviewUrl() + "）" : "（" + store.value + " のURLが未登録です）")
+      : "（店舗を選ぶとURLが入ります）";
     var ex = expiryDate(), badDate = showTicketInfo() && !ex;
     $("date-warn").hidden = !badDate;
     $("expiry").textContent = ex ? "有効期限：" + fmtDate(ex) + "まで" : "有効期限：計算できません（日付を確認）";
@@ -888,6 +921,7 @@
   [customer, hitokoto, staff].forEach(function (el) { el.addEventListener("input", update); });
   $("reply-sig").addEventListener("change", update);
   $("ticket-skip").addEventListener("change", function () { renderCal(); applyMode(); update(); });
+  $("review-on").addEventListener("change", update);
   [buyMonth, buyDay].forEach(function (el) { el.addEventListener("change", function () { renderCal(); update(); }); });
   store.addEventListener("change", function () {
     storeDate = store.value ? today() : null;
@@ -947,6 +981,7 @@
     select("seg-result", "seiritsu"); select("seg-visit", "1"); select("seg-reply", "thanks");
     $("reply-sig").checked = false;
     $("ticket-skip").checked = false;
+    $("review-on").checked = false;
     resetBuyDate();
     workDays = {};
     renderCal();
