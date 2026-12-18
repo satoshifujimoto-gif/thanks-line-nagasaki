@@ -346,7 +346,7 @@
       </label>
 
       <div class="step ticket-info" hidden>
-        <div class="step-head"><span class="step-no" id="buy-step-no">2</span>買取日 <small>有効期限は14日後で自動計算</small></div>
+        <div class="step-head"><span class="step-no" id="buy-step-no">2</span>買取日 <small id="buy-sub">有効期限は14日後で自動計算</small></div>
         <div class="date-row">
           <select id="buy-month" aria-label="買取日の月"></select>月
           <select id="buy-day" aria-label="買取日の日"></select>日
@@ -475,6 +475,10 @@
   };
   // リピチケ訴求：{expiry} は有効期限（買取日の14日後）に置き換わります。一言は opening と ticket の間に入ります
   var TICKET_DAYS = 14;
+  // 期間限定で有効期限を延ばす買取日（from〜to は両端を含む）。期間が終わったら消してOK
+  var TICKET_SPECIAL = [
+    { from: [2026, 12, 18], to: [2026, 12, 30], days: 21 }
+  ];
   // 「お礼を送る」でもチケット案内を入れる結果（不成立は入れない）
   var TICKET_RESULTS = ["seiritsu", "toiawase"];
   var TICKET = {
@@ -582,10 +586,19 @@
     if (d.getMonth() !== m - 1) return null; // 前年がうるう年でない2月29日
     return d;
   }
+  // 買取日 d の有効期限の日数（TICKET_SPECIAL の期間に入っていればその日数）
+  function ticketDays(d) {
+    for (var i = 0; i < TICKET_SPECIAL.length; i++) {
+      var p = TICKET_SPECIAL[i];
+      var from = new Date(p.from[0], p.from[1] - 1, p.from[2]), to = new Date(p.to[0], p.to[1] - 1, p.to[2]);
+      if (d >= from && d <= to) return p.days;
+    }
+    return TICKET_DAYS;
+  }
   function expiryDate() {
     var d = buyDate();
     if (!d) return null;
-    return new Date(d.getFullYear(), d.getMonth(), d.getDate() + TICKET_DAYS);
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate() + ticketDays(d));
   }
 
   // 出勤日カレンダー：今日〜有効期限の日だけ選べる。選択は "y-m-d" のキーで持つ
@@ -830,6 +843,8 @@
     var ex = expiryDate(), badDate = showTicketInfo() && !ex;
     $("date-warn").hidden = !badDate;
     $("expiry").textContent = ex ? "有効期限：" + fmtDate(ex) + "まで" : "有効期限：計算できません（日付を確認）";
+    var bd0 = buyDate(), nd = bd0 ? ticketDays(bd0) : TICKET_DAYS;
+    $("buy-sub").textContent = "有効期限は" + (nd % 7 === 0 && nd > 14 ? nd / 7 + "週間（" + nd + "日）" : nd + "日") + "後で自動計算" + (nd !== TICKET_DAYS ? "（期間限定）" : "");
     $("expiry").classList.toggle("bad", !ex);
     $("store-bar").classList.toggle("missing", !store.value);
     var tag = $("state-tag");
